@@ -17,12 +17,11 @@ const V_1 = '20000000-0000-4000-8000-000000000001'; // responsável: M_1
 const V_2 = '20000000-0000-4000-8000-000000000002';
 const M_1 = '30000000-0000-4000-8000-000000000001';
 
-const SEMANAL = [
+const DIARIO = [
   'frente', 'traseira', 'lateral_esquerda', 'lateral_direita',
   'pneu_dianteiro_esquerdo', 'pneu_dianteiro_direito', 'pneu_traseiro_esquerdo', 'pneu_traseiro_direito',
   'retrovisor_esquerdo', 'retrovisor_direito', 'retrovisor_esquerdo_carcaca', 'retrovisor_direito_carcaca',
   'nivel_oleo', 'fluido_freio', 'nivel_agua', 'painel', 'bancos',
-  'luzes_sinalizacao', 'para_brisa', 'estepe', 'carroceria_portamalas',
 ];
 
 let db: PGlite;
@@ -54,26 +53,22 @@ beforeAll(async () => {
 });
 
 describe('carcaça dos retrovisores', () => {
-  it('é foto obrigatória nos três tipos de checklist', async () => {
+  it('é foto obrigatória no checklist diário', async () => {
     const r = await rows<{ tipo: string; n: number }>(
       `select tipo::text, count(*)::int as n from public.checklist_modelo
         where item in ('retrovisor_esquerdo_carcaca', 'retrovisor_direito_carcaca') group by tipo order by tipo`,
     );
-    expect(r).toEqual([
-      { tipo: 'diario', n: 2 },
-      { tipo: 'mensal', n: 2 },
-      { tipo: 'semanal', n: 2 },
-    ]);
+    expect(r).toEqual([{ tipo: 'diario', n: 2 }]);
   });
 
   it('checklist sem a foto da carcaça é recusado', async () => {
     const id = '40000000-0000-4000-8000-000000000099';
-    const fotos = SEMANAL.filter((c) => c !== 'retrovisor_direito_carcaca').map((c) => ({
+    const fotos = DIARIO.filter((c) => c !== 'retrovisor_direito_carcaca').map((c) => ({
       categoria_foto: c, foto_url: `${F_SP}/${id}/${c}.jpg`, severidade: 'ok', observacao: null, marcadores: [],
     }));
     await expect(
       as(SUP_SP, () =>
-        db.query(`select public.salvar_checklist($1, 'semanal'::public.checklist_tipo, $2, $3, null, 1100, $4::jsonb, '{}'::jsonb)`, [
+        db.query(`select public.salvar_checklist($1, 'diario'::public.checklist_tipo, $2, $3, null, 1100, $4::jsonb, '{}'::jsonb)`, [
           id, V_1, M_1, JSON.stringify(fotos),
         ]),
       ),
@@ -115,14 +110,17 @@ describe('decisão diária do supervisor', () => {
   });
 });
 
-describe('view do painel: último semanal e mensal', () => {
+describe('view do painel: semanal e mensal antigos continuam no histórico', () => {
   it('o mensal também conta como semanal', async () => {
+    // checklists antigos (de antes da migration 20260115, que só deixa inserir o diário)
+    await db.exec('alter table public.checklists disable trigger checklists_somente_diario');
     await db.exec(`
       insert into public.checklists (id, veiculo_id, filial_id, motorista_id, supervisor_id, tipo, status, data_envio) values
         ('40000000-0000-4000-8000-000000000001', '${V_2}', '${F_SP}', '${M_1}', '${SUP_SP}', 'diario', 'ok', '2026-10-12T12:00:00Z'),
         ('40000000-0000-4000-8000-000000000002', '${V_2}', '${F_SP}', '${M_1}', '${SUP_SP}', 'mensal', 'ok', '2026-10-10T12:00:00Z'),
         ('40000000-0000-4000-8000-000000000003', '${V_2}', '${F_SP}', '${M_1}', '${SUP_SP}', 'semanal', 'ok', '2026-10-03T12:00:00Z');
     `);
+    await db.exec('alter table public.checklists enable trigger checklists_somente_diario');
     const p = await painel(V_2);
     expect(new Date(p.ultimo_semanal_em!).toISOString()).toBe('2026-10-10T12:00:00.000Z');
     expect(new Date(p.ultimo_mensal_em!).toISOString()).toBe('2026-10-10T12:00:00.000Z');

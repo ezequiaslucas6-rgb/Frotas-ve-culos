@@ -16,7 +16,7 @@ export type SalvarChecklistResult =
 
 /**
  * Salva o checklist (as fotos já foram enviadas direto ao Storage pelo browser; aqui chegam
- * só os metadados). Os itens exigidos vêm do modelo do tipo (diário/semanal/mensal):
+ * só os metadados). Os itens exigidos vêm do modelo do tipo (só o diário; semanal/mensal ficaram no histórico):
  *
  *  1. valida o payload (zod) e confere as fotos com o modelo: todos os itens comuns, mais
  *     a foto de vazamento/avaria quando a resposta foi "Sim" (uma foto por item)
@@ -165,7 +165,7 @@ export async function excluirChecklist(_prev: ActionState, formData: FormData): 
 
 /**
  * Modelos (somente admin): quais itens cada tipo de checklist exige.
- * O formulário envia, para cada tipo, os códigos marcados (name="diario", "semanal", "mensal").
+ * O formulário envia, para cada tipo em uso (hoje só o diário), os códigos marcados (name="diario").
  */
 export async function salvarModelosChecklist(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { supabase } = await requireAdmin();

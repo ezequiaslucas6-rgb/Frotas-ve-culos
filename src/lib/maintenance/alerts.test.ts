@@ -95,24 +95,14 @@ describe('avaliarSaudeVeiculo', () => {
     expect(r.motivos).toHaveLength(2);
   });
 
-  describe('checklist semanal e diário', () => {
-    it('semanal atrasado (seg–sex sem o do fim de semana) => não liberado', () => {
-      const r = avaliarSaudeVeiculo({ ...base, semanal: 'atrasado' });
-      expect(r).toMatchObject({ saude: 'manutencao', naoLiberado: true, bloqueio: 'semanal' });
-      expect(r.motivos).toContain('Não liberado: checklist semanal do fim de semana não feito');
-    });
-
-    it('sábado ou domingo sem o semanal => atenção (ainda liberado)', () => {
-      expect(avaliarSaudeVeiculo({ ...base, semanal: 'fazer' })).toMatchObject({ saude: 'atencao', naoLiberado: false, bloqueio: null });
-    });
-
+  describe('checklist diário', () => {
     it('sem checklist diário e não liberado pelo supervisor => não liberado hoje', () => {
       expect(avaliarSaudeVeiculo({ ...base, diaria: 'nao_liberado' })).toMatchObject({ saude: 'manutencao', naoLiberado: true, bloqueio: 'diario' });
       expect(avaliarSaudeVeiculo({ ...base, diaria: 'decidir' })).toMatchObject({ saude: 'liberado', naoLiberado: false });
     });
 
     it('a avaria tem prioridade como motivo', () => {
-      expect(avaliarSaudeVeiculo({ ...base, bloqueado: true, semanal: 'atrasado', diaria: 'nao_liberado' }).bloqueio).toBe('avaria');
+      expect(avaliarSaudeVeiculo({ ...base, bloqueado: true, diaria: 'nao_liberado' }).bloqueio).toBe('avaria');
     });
   });
 

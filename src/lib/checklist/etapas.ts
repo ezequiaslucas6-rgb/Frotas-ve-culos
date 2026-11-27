@@ -12,13 +12,17 @@ export type ItemChecklist = Pick<
 /** Itens de cada tipo, já na ordem do assistente (vem de checklist_modelo; o admin ajusta). */
 export type ModelosChecklist = Record<ChecklistTipo, ItemChecklist[]>;
 
+/**
+ * Tipo de checklist em uso: só o DIÁRIO. O semanal e o mensal foram retirados; os já feitos
+ * continuam no histórico (tipoLabel ainda os nomeia).
+ */
 export const TIPOS_CHECKLIST: ReadonlyArray<{ value: ChecklistTipo; label: string; descricao: string }> = [
   { value: 'diario', label: 'Diário', descricao: 'Antes de sair com o veículo, até as 08:30.' },
-  { value: 'semanal', label: 'Semanal', descricao: 'Obrigatório no sábado ou domingo.' },
-  { value: 'mensal', label: 'Mensal', descricao: 'Inspeção completa do mês.' },
 ];
 
-export const tipoLabel = (tipo: ChecklistTipo) => TIPOS_CHECKLIST.find((t) => t.value === tipo)?.label ?? tipo;
+const ROTULO_TIPO: Record<ChecklistTipo, string> = { diario: 'Diário', semanal: 'Semanal', mensal: 'Mensal' };
+
+export const tipoLabel = (tipo: ChecklistTipo) => ROTULO_TIPO[tipo] ?? tipo;
 
 /** Item que dá o KM do checklist (foto do hodômetro). */
 export const ITEM_PAINEL = 'painel';

@@ -256,17 +256,15 @@ describe('salvar_checklist (RPC atômica, validada pelo modelo do tipo)', () => 
     });
   });
 
-  it('semanal com avaria declarada: 21 fotos + a foto da avaria; o KM nunca regride', async () => {
+  it('semanal e mensal foram retirados: novos checklists só diário (migration 20260115)', async () => {
     const CK2 = '40000000-0000-4000-8000-000000000002';
-    const itens = [...DIARIO, ...SEMANAL_EXTRA, 'vazamento_avaria'];
+    const itens = [...DIARIO, ...SEMANAL_EXTRA];
     await as(SUP_SP, async () => {
-      await expect(salvar(CK2, 'semanal', V_SP, M_SP, 900, fotos(F_SP, CK2), { vazamento_avaria: false })).rejects.toThrow(/semanal exige 21/);
-      await salvar(CK2, 'semanal', V_SP, M_SP, 900, fotos(F_SP, CK2, { vazamento_avaria: 'atencao' }, itens), { vazamento_avaria: true });
-      expect(await rows('select tipo, status from public.checklists where id = $1', [CK2])).toEqual([{ tipo: 'semanal', status: 'atencao' }]);
-      expect(await rows('select 1 from public.checklist_fotos where checklist_id = $1', [CK2])).toHaveLength(22);
-      const [v] = await rows<{ km_atual: number }>('select km_atual from public.veiculos where id = $1', [V_SP]);
-      expect(v?.km_atual).toBe(1500);
+      await expect(salvar(CK2, 'semanal', V_SP, M_SP, 900, fotos(F_SP, CK2, {}, itens), { vazamento_avaria: false })).rejects.toThrow();
+      await expect(salvar(CK2, 'mensal', V_SP, M_SP, 900, fotos(F_SP, CK2, {}, itens), { vazamento_avaria: false })).rejects.toThrow();
+      expect(await rows('select 1 from public.checklists where id = $1', [CK2])).toHaveLength(0);
     });
+    await expect(db.query(`insert into public.checklists (veiculo_id, filial_id, motorista_id, tipo, status) values ($1, $2, $3, 'semanal', 'ok')`, [V_SP, F_SP, M_SP])).rejects.toThrow(/Só o checklist diário/);
   });
 
   it('o supervisor da outra filial não vê o checklist nem as fotos', async () => {
@@ -275,7 +273,7 @@ describe('salvar_checklist (RPC atômica, validada pelo modelo do tipo)', () => 
       expect(await rows('select id from public.checklist_fotos')).toHaveLength(0);
     });
     await as(ADMIN, async () => {
-      expect((await rows('select id from public.checklists')).length).toBeGreaterThanOrEqual(2);
+      expect((await rows('select id from public.checklists')).length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -293,7 +291,7 @@ describe('modelos de checklist', () => {
       const grupos = await rows<{ grupo: string }>('select distinct grupo from public.checklist_itens where ativo order by grupo');
       expect(grupos.map((g) => g.grupo)).toEqual(['Avarias', 'Cabine', 'Exterior', 'Lado direito', 'Lado esquerdo', 'Motor e fluidos']);
       const total = await rows<{ tipo: string; n: number }>('select tipo::text, count(*)::int as n from public.checklist_modelo group by tipo order by tipo');
-      expect(total).toEqual([{ tipo: 'diario', n: 18 }, { tipo: 'mensal', n: 24 }, { tipo: 'semanal', n: 22 }]);
+      expect(total).toEqual([{ tipo: 'diario', n: 18 }]);
     });
     await expect(as(null, () => rows('select * from public.checklist_itens'))).rejects.toThrow(/permission denied/);
   });
@@ -327,6 +325,7 @@ describe('modelos de checklist', () => {
       await expect(db.query(`select public.definir_modelo_checklist('diario', array['vazamento_avaria'])`)).rejects.toThrow(/ao menos uma foto/);
       await expect(db.query(`select public.definir_modelo_checklist('diario', array['frente', 'nao_existe'])`)).rejects.toThrow(/inválido/);
       await db.query(`select public.definir_modelo_checklist('diario', array['frente', 'painel'])`);
+      await expect(db.query(`select public.definir_modelo_checklist('semanal', array['frente'])`)).rejects.toThrow(/Só o checklist diário/);
     });
     await as(SUP_SP, async () => {
       await salvar(CK3, 'diario', V_SP, M_SP, 1600, fotos(F_SP, CK3, {}, ['frente', 'painel']), {});

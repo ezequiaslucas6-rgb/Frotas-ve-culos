@@ -183,7 +183,8 @@ const codigoItem = z.string().regex(/^[a-z0-9_]{2,40}$/, 'Item de checklist inv�
 /** Itens exigidos dependem do tipo (checklist_modelo): conferidos na action e de novo na RPC. */
 export const checklistSchema = z.object({
   checklistId: uuid,
-  tipo: z.enum(['diario', 'semanal', 'mensal'], 'Escolha o tipo de checklist.'),
+  // só o diário: o semanal e o mensal foram retirados
+  tipo: z.enum(['diario'], 'Escolha o tipo de checklist.'),
   veiculoId: uuid,
   motoristaId: uuid,
   kmAtual: z.number().int().min(0).max(2_000_000_000),

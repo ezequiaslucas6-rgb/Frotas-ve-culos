@@ -1,6 +1,6 @@
 # Rodar — Gestão de Frotas
 
-Sistema multi-filial de gestão de frotas: **checklist fotográfico diário, semanal e mensal** (celular, só câmera), cadastro de motoristas (com
+Sistema multi-filial de gestão de frotas: **checklist fotográfico diário** (celular, só câmera), cadastro de motoristas (com
 **CNH completa e imagens**) e veículos, **acesso do motorista pelo celular** com **lançamento de abastecimentos**,
 **alertas de manutenção por KM e por período**, controle de custos (manutenção + combustível) e painel executivo.
 
@@ -32,9 +32,11 @@ roda na **sua VPS** em Docker, atrás do Nginx, num subdomínio com HTTPS.
    13. `20260113000000_notificacoes_push.sql` (aparelhos e disparos das notificações por push)
    14. `20260114000000_folga_da_semana.sql` (folga da semana, no lugar dos dias fixos da 12; serve para quem rodou a 12 e
       para quem não rodou)
+   15. `20260115000000_somente_diario.sql` (retira o checklist semanal e o mensal: só o diário; os antigos ficam no
+      histórico)
 
    **Já tinha o sistema instalado?** Rode apenas o que ainda não rodou (nessa ordem, separados) e depois atualize o
-   app na VPS. Quem já está com os itens 1–10 roda só os itens 11 a 14 (um por vez).
+   app na VPS. Quem já está com os itens 1–10 roda só os itens 11 a 15 (um por vez).
 2. Execute `supabase/seed.sql` (filiais de exemplo).
 3. **Primeiro Administrador Geral (obrigatório).** Crie o usuário em *Authentication → Users → Add user* (marque
    *Auto Confirm User*) e vincule-o como admin:
@@ -135,8 +137,7 @@ Guarde uma cópia de `~/rodar-chave-apk` fora da VPS e **nunca** coloque a chave
 
 ## Notificações (lembretes do checklist)
 Horário de Pimenta Bueno (America/Porto_Velho), **na hora certa**:
-- **08:00, motorista:** o checklist do dia de cada veículo dele (o diário até as 08:30; no sábado e no domingo, o
-  semanal obrigatório; ou que o veículo está *não liberado* por falta do semanal). Quem já fez, quem está de **folga** e
+- **08:00, motorista:** o checklist diário de cada veículo dele, até as 08:30. Quem já fez, quem está de **folga** e
   quem tem o veículo parado por avaria não recebe nada.
 - **08:30, supervisor e Administrador Geral:** quantos veículos fizeram o diário e quantos esperam a decisão de
   liberar ou não (toque abre **Checklist de hoje**).
@@ -357,17 +358,18 @@ por tela. Com as [chaves de assinatura assimétricas](https://supabase.com/docs/
 validado na própria VPS, sem essa ida. O `deploy/diagnostico.sh` mostra qual é o seu caso e a distância VPS → Supabase
 (o ideal é o projeto Supabase na mesma região da VPS).
 
-## Checklist diário, semanal e mensal
+## Checklist diário
 | Tipo | Fotos (padrão) |
 |---|---|
 | **Diário** | Exterior (frente, traseira) · **Lado direito** (lateral, pneu dianteiro, retrovisor e a **carcaça** dele por trás, pneu traseiro) · **Lado esquerdo** (o mesmo, do outro lado) · **Motor e fluidos** (óleo, fluido de freio, água do arrefecimento) · Cabine (painel com KM, **bancos**) — 17 fotos |
-| **Semanal** | Diário + luzes, para-brisa, estepe, carroceria/porta-malas — 21 fotos |
-| **Mensal** | Semanal + compartimento do motor, equipamentos obrigatórios — 23 fotos |
+
+O checklist **semanal** e o **mensal** foram retirados (migration 15): não são mais cobrados nem podem ser feitos. Os já
+enviados continuam no histórico, com o tipo deles.
 
 **Ordem das fotos:** o motorista dá a volta no veículo — primeiro tudo o que é **externo** (frente e traseira; depois o
 **lado direito** inteiro; depois o **lado esquerdo** inteiro) e, por último, o que é **interno** (motor e fluidos, cabine).
-Em todos os tipos: **"O veículo tem algum vazamento ou avaria?" Sim/Não** — no "Sim" a foto (com Atenção/Avaria e
-descrição) passa a ser obrigatória. O Administrador Geral ajusta o que cada tipo exige em **Checklists → Modelos**.
+Sempre: **"O veículo tem algum vazamento ou avaria?" Sim/Não** — no "Sim" a foto (com Atenção/Avaria e
+descrição) passa a ser obrigatória. O Administrador Geral ajusta as fotos exigidas em **Checklists → Modelos**.
 
 Só câmera: não existe opção de galeria e fotos antigas são recusadas. A câmera abre **dentro da própria tela** (o app
 não sai para o app de câmera do celular): em aparelhos com pouca memória, como o Redmi 14C, o Android encerrava o app ou
@@ -390,23 +392,18 @@ dentro da tela, não a do celular. Se ela não abrir, o botão *Usar o app de c�
   hoje** (menu, painel ou a notificação das 08:30), vê quem fez e decide, para cada veículo sem checklist, **Liberar**
   ou **Não liberar** para uso hoje (com observação opcional; pode mudar no mesmo dia). *Não liberado hoje* vale até o
   veículo fazer o checklist do dia.
-- **Semanal — obrigatório no sábado ou no domingo.** Sem ele, o veículo fica **não liberado** de segunda em diante,
-  até fazer (vale a partir do fim de semana de 10/10/2026; veículo cadastrado depois do sábado só entra no próximo).
-- **Mensal:** o do mês, sem bloqueio.
 - **Folga da semana (revezamento de plantão).** No **perfil do motorista** (e na lista), ao lado do botão do WhatsApp,
   o botão **Folga da semana** mostra os dias exatos (ex.: *sex 24/10 a dom 26/10*). Um toque marca a folga de **sexta,
   sábado e domingo desta semana** (pode apertar de segunda a domingo: o sistema sempre usa a sexta da semana em que
   estamos); outro toque cancela. **Acaba sozinha no domingo: na segunda o motorista volta, sem ninguém desmarcar.** Na
   semana seguinte o botão volta desmarcado, para o próximo do revezamento. Quem está de folga:
-  - **não gera checklist diário pendente** (não entra em *decidir* nem no resumo das 08:30 e não recebe o lembrete das
-    08:00);
-  - **não deve o semanal** daquele fim de semana, e o veículo **não fica *não liberado* na segunda**.
+  **não gera checklist diário pendente** (não entra em *decidir* nem no resumo das 08:30 e não recebe o lembrete das
+  08:00).
   Vale para os veículos que têm esse motorista como responsável; o painel, *Checklist de hoje* e *Meu veículo* mostram
   *Folga hoje*. Se o motorista fizer o checklist mesmo assim, vale normalmente. Só supervisor da filial e Administrador
   Geral marcam.
 
-Um checklist maior cobre os menores (o mensal vale como semanal e diário; o semanal, como diário). O painel mostra o
-quadro *Checklists* com os três e o que espera decisão; veículos parados por avaria ficam fora da cobrança até o
+O painel mostra o quadro *Checklist diário* com quem fez e o que espera decisão; veículos parados por avaria ficam fora da cobrança até o
 conserto. O motorista vê a mesma situação em **Meu veículo**, com o aviso em vermelho quando o veículo não está liberado.
 
 **Sem sinal (APK e navegador).** O checklist funciona sem internet: as fotos ficam guardadas no aparelho (*No aparelho ·

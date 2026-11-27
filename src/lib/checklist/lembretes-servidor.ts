@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { inicioDaBusca, periodosCobranca, situacaoCobranca, situacaoDiaria, situacaoSemanal } from '@/lib/checklist/cobranca';
+import { situacaoCobranca, situacaoDiaria } from '@/lib/checklist/cobranca';
 import { lembreteSupervisor, lembretesMotorista, type Momento, type Notificacao, type VeiculoLembrete } from '@/lib/checklist/lembretes';
 import { inicioDoDia, toISODate } from '@/lib/dates';
 import { avaliarVeiculoPainel } from '@/lib/maintenance/alerts';
@@ -29,7 +29,6 @@ export async function carregarNotificacoes(
   const hoje = toISODate(agora);
 
   if (escopo.papel === 'motorista') {
-    const periodos = periodosCobranca(hoje);
     const { data: veiculos } = await supabase
       .from('veiculos')
       .select('id, placa, created_at')
@@ -39,18 +38,16 @@ export async function carregarNotificacoes(
     if (!lista.length) return [];
     const ids = lista.map((v) => v.id);
     const [{ data: checklists }, { data: decisoes }, { data: bloqueios }] = await Promise.all([
-      supabase.from('checklists').select('veiculo_id, tipo, data_envio').in('veiculo_id', ids).gte('data_envio', inicioDoDia(inicioDaBusca(periodos))),
+      supabase.from('checklists').select('veiculo_id, tipo, data_envio').in('veiculo_id', ids).gte('data_envio', inicioDoDia(hoje)),
       supabase.from('liberacoes_diarias').select('veiculo_id, liberado').in('veiculo_id', ids).eq('dia', hoje),
       supabase.from('veiculo_bloqueios').select('veiculo_id').in('veiculo_id', ids).is('liberado_em', null),
     ]);
     const feitos = situacaoCobranca(ids, checklists ?? [], hoje);
     const itens: VeiculoLembrete[] = lista.map((v) => {
-      const s = feitos.get(v.id)!;
       return {
         id: v.id,
         placa: v.placa,
-        semanal: situacaoSemanal(s.semanal, hoje, v.created_at, escopo.folgas),
-        diaria: situacaoDiaria(s.diario, (decisoes ?? []).find((d) => d.veiculo_id === v.id)?.liberado ?? null, agora, escopo.folgas),
+        diaria: situacaoDiaria(feitos.get(v.id) ?? false, (decisoes ?? []).find((d) => d.veiculo_id === v.id)?.liberado ?? null, agora, escopo.folgas),
         parado: (bloqueios ?? []).some((b) => b.veiculo_id === v.id),
       };
     });
@@ -63,7 +60,7 @@ export async function carregarNotificacoes(
   const { data } = await consulta;
   const itens: VeiculoLembrete[] = (data ?? []).map((v) => {
     const a = avaliarVeiculoPainel(v, hoje, agora);
-    return { id: v.id, placa: v.placa, semanal: a.semanal, diaria: a.diaria, parado: a.bloqueio === 'avaria' };
+    return { id: v.id, placa: v.placa, diaria: a.diaria, parado: a.bloqueio === 'avaria' };
   });
   return lembreteSupervisor(itens);
 }

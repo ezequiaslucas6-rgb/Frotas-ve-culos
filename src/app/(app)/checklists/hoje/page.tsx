@@ -9,9 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState, PageHeader } from '@/components/ui/page-header';
 import { ChecklistStatusBadge } from '@/components/ui/status-badges';
 import { requireSession } from '@/lib/auth';
-import { PRAZO_DIARIO, descreverFolga, diasDoSemanal, ehFimDeSemana, folgaVigente, type SituacaoDiaria } from '@/lib/checklist/cobranca';
+import { PRAZO_DIARIO, descreverFolga, folgaVigente, type SituacaoDiaria } from '@/lib/checklist/cobranca';
 import { horaLocal, toISODate } from '@/lib/dates';
-import { formatDateISO, formatDateTime, formatFilial } from '@/lib/format';
+import { formatDateTime, formatFilial } from '@/lib/format';
 import { avaliarVeiculoPainel } from '@/lib/maintenance/alerts';
 import { resolveFilialFilter, type SearchParams } from '@/lib/pagination';
 import { cn } from '@/lib/utils';
@@ -30,7 +30,6 @@ const ORDEM: Record<SituacaoDiaria, number> = { decidir: 0, nao_liberado: 1, agu
 /**
  * Rotina do supervisor: às 08:30 (horário de Pimenta Bueno) vê quais veículos fizeram o
  * checklist diário e decide, para os que não fizeram, se estão liberados para uso hoje.
- * Também mostra o semanal (obrigatório no sábado ou domingo).
  */
 export default async function ChecklistDeHojePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
@@ -60,16 +59,6 @@ export default async function ChecklistDeHojePage({ searchParams }: { searchPara
   // motorista de folga hoje: nada a cobrar nem a decidir (fica fora da conta do diário)
   const deFolga = conta('folga');
   const emServico = operando.length - deFolga;
-
-  const fimDeSemana = ehFimDeSemana(hoje);
-  const { sabado, domingo } = diasDoSemanal(hoje);
-  const semanalPendentes = operando.filter((v) => v.semanal === 'fazer' || v.semanal === 'atrasado');
-  const semanalFeitos = operando.filter((v) => v.semanal === 'feito').length;
-  // sábado e domingo de folga: o semanal não é cobrado
-  const semanalDeFolga = operando.filter((v) => v.semanal === 'folga').length;
-  const semanalCobrados = operando.length - semanalDeFolga;
-  // antes do 1º fim de semana da regra (ou veículo novo) ninguém está em falta
-  const semanalEmDia = semanalCobrados - semanalPendentes.length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -161,44 +150,6 @@ export default async function ChecklistDeHojePage({ searchParams }: { searchPara
         </CardContent>
       </Card>
 
-      <Card className="px-0">
-        <CardHeader className="flex-row flex-wrap items-baseline justify-between gap-2">
-          <CardTitle>Semanal (obrigatório)</CardTitle>
-          <span className="text-sm text-muted-foreground">
-            {fimDeSemana ? `Hoje é dia: sábado ${formatDateISO(sabado).slice(0, 5)} e domingo ${formatDateISO(domingo).slice(0, 5)}` : `Próximo: sábado ${formatDateISO(sabado).slice(0, 5)} e domingo ${formatDateISO(domingo).slice(0, 5)}`}
-          </span>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">
-            Feito no sábado ou no domingo. Sem ele, o veículo fica <strong className="text-destructive-text">não liberado</strong> de segunda
-            em diante, até fazer. {semanalEmDia} de {semanalCobrados} em dia ({semanalFeitos} já fizeram neste ciclo).
-            {semanalDeFolga > 0 ? ` ${semanalDeFolga} com o motorista de folga no sábado e no domingo: não cobrado.` : ''}
-          </p>
-          {semanalPendentes.length === 0 ? (
-            <p className="flex items-center gap-1.5 text-sm font-medium text-success-text">
-              <CircleCheck className="size-4" /> Todos em dia
-            </p>
-          ) : (
-            <ul className="flex flex-wrap gap-2" aria-label="Semanal pendente">
-              {semanalPendentes.map((v) => (
-                <li key={v.id}>
-                  <Link
-                    href={`/checklists/novo?veiculo=${v.id}&tipo=semanal`}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors hover:border-primary hover:text-primary',
-                      v.semanal === 'atrasado' ? 'border-destructive/50 bg-destructive/10 text-destructive-text' : 'border-border bg-card',
-                    )}
-                  >
-                    {v.semanal === 'atrasado' ? <Ban className="size-3.5" /> : <ClipboardCheck className="size-3.5" />}
-                    {formatPlaca(v.placa)}
-                    {v.semanal === 'atrasado' ? ' · atrasado' : ''}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }

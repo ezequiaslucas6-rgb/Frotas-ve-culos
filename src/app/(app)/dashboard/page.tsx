@@ -15,7 +15,7 @@ import { AlertaBadge, ChecklistStatusBadge, CnhBadge, SaudeBadge } from '@/compo
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { descreverAnomalia, detectarConsumoAnormal, formatKmL } from '@/lib/abastecimento/consumo';
 import { requireSession } from '@/lib/auth';
-import { periodosCobranca, resumoCobranca, situacaoDaView } from '@/lib/checklist/cobranca';
+import { resumoDiario } from '@/lib/checklist/cobranca';
 import { tipoLabel } from '@/lib/checklist/etapas';
 import { addDays, toISODate } from '@/lib/dates';
 import { formatBRL, formatDateISO, formatDateTime, formatFilial, formatKm } from '@/lib/format';
@@ -55,7 +55,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const hoje = toISODate();
   const meses = ultimosMeses(hoje, 6);
   const inicioMes = `${meses.at(-1)}-01`;
-  const periodos = periodosCobranca(hoje);
 
   let veiculosQ = supabase.from('vw_veiculos_painel').select('*').order('placa');
   let custosQ = supabase.from('manutencoes').select('custo, filial_id, data_manutencao').gte('data_manutencao', `${meses[0]}-01`);
@@ -110,16 +109,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const liberados = conta('liberado');
   const atencao = conta('atencao');
   const manutencao = conta('manutencao');
-  // parados por avaria aguardam conserto: ficam fora da cobrança (o semanal atrasado continua cobrado)
+  // parados por avaria aguardam conserto: ficam fora da cobrança
   const operando = veiculos.filter((v) => v.bloqueio !== 'avaria');
-  // motorista de folga (hoje, no diário; sábado e domingo, no semanal) não gera pendência
-  const resumo = resumoCobranca(
-    operando,
-    new Map(operando.map((v) => [v.id, situacaoDaView(v, hoje)])),
-    (v, tipo) => (tipo === 'diario' && v.diaria === 'folga') || (tipo === 'semanal' && v.semanal === 'folga'),
-  );
+  // motorista de folga hoje não gera pendência
+  const resumo = resumoDiario(operando);
   const diarioADecidir = operando.filter((v) => v.diaria === 'decidir').length;
-  const semanalAtrasado = operando.filter((v) => v.semanal === 'atrasado').length;
 
   // consumo fora do padrão no último tanque (dos últimos 60 dias)
   const abastecimentosPorVeiculo = Map.groupBy(combustivel ?? [], (a) => a.veiculo_id);
@@ -242,9 +236,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <StatTile valor={atencao} rotulo="Em atenção" pct={pct(atencao)} cor="var(--warning)" icone={<TriangleAlert />} />
           <StatTile valor={manutencao} rotulo="Manutenção/Avaria" pct={pct(manutencao)} cor="var(--destructive)" icone={<Wrench />} />
           <StatTile
-            valor={resumo.diario.feitos}
-            rotulo={`Diário hoje · de ${resumo.diario.total}`}
-            pct={resumo.diario.total ? Math.round((resumo.diario.feitos / resumo.diario.total) * 100) : 0}
+            valor={resumo.feitos}
+            rotulo={`Diário hoje · de ${resumo.total}`}
+            pct={resumo.total ? Math.round((resumo.feitos / resumo.total) * 100) : 0}
             cor="var(--icone)"
             icone={<ClipboardCheck />}
           />
@@ -295,10 +289,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <CobrancaChecklists
           resumo={resumo}
-          periodos={periodos}
           foraDaCobranca={total - operando.length}
           diarioADecidir={diarioADecidir}
-          semanalAtrasado={semanalAtrasado}
           className="lg:col-span-2"
         />
 

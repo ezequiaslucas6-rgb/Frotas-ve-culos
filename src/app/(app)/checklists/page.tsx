@@ -105,7 +105,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
         <EmptyState
           icon={<ClipboardCheck />}
           title="Nenhum checklist encontrado"
-          description="Inicie um checklist diário, semanal ou mensal para registrar as fotos do veículo."
+          description="Inicie um checklist diário para registrar as fotos do veículo."
           action={
             <Link href="/checklists/novo" className={buttonVariants()}>
               <Plus /> Novo checklist

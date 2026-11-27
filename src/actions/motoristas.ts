@@ -193,7 +193,7 @@ export async function removerAcessoMotorista(_prev: ActionState, formData: FormD
   return ok('Acesso removido.');
 }
 
-/** Quanto tempo a folga marcada fica guardada (o semanal do fim de semana de folga fica dispensado até o próximo ciclo). */
+/** Quanto tempo a folga marcada fica guardada (histórico recente das folgas do motorista). */
 const GUARDAR_FOLGAS_DIAS = 28;
 
 /**
@@ -210,7 +210,7 @@ export async function alternarFolgaDaSemana(motoristaId: string): Promise<{ ok: 
   const hoje = toISODate();
   const sexta = sextaDaSemana(hoje);
   const estavaAtiva = m.folgas_fim_semana.includes(sexta);
-  // guarda só as folgas recentes (as de semanas anteriores ainda dispensam o semanal daquele fim de semana)
+  // guarda só as folgas recentes
   const recentes = m.folgas_fim_semana.filter((d) => d !== sexta && d >= addDays(hoje, -GUARDAR_FOLGAS_DIAS));
   const folgas = (estavaAtiva ? recentes : [...recentes, sexta]).sort();
 
