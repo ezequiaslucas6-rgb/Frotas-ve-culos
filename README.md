@@ -11,6 +11,9 @@ roda na **sua VPS** em Docker, atrás do Nginx, num subdomínio com HTTPS.
 
 ---
 
+> **Migração para o servidor da empresa (sem o Supabase na nuvem):** guia completo, scripts de exportação/importação,
+> estrutura e dicionário do banco em [`migracao/MIGRACAO.md`](migracao/MIGRACAO.md).
+
 ## 1. Supabase (uma vez)
 1. **SQL Editor** → execute os arquivos de `supabase/migrations/`, **um por vez e nesta ordem** (cada um numa execução
    separada — clique em *Run*, limpe o editor, cole o próximo):
