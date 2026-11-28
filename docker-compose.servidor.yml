@@ -1,0 +1,63 @@
+# =============================================================================
+# Rodar — Gestão de Frotas no SERVIDOR DA EMPRESA (sem Supabase).
+#
+#   PostgreSQL (do servidor ou o deste arquivo) + login próprio + fotos numa pasta (volume).
+#
+# Primeira vez (passo a passo completo em migracao/SERVIDOR-LOCAL.md):
+#   cp .env.servidor.example .env        # e preencha
+#   docker compose -f docker-compose.servidor.yml --profile banco up -d --build
+#      (sem "--profile banco" se a empresa já tem um PostgreSQL: aponte DATABASE_URL para ele)
+# Atualizar depois:
+#   git pull && docker compose -f docker-compose.servidor.yml --profile banco up -d --build
+# =============================================================================
+services:
+  frotas:
+    build:
+      context: .
+      args:
+        # vazias de propósito: o navegador usa as rotas do próprio sistema (modo local)
+        NEXT_PUBLIC_SUPABASE_URL: ""
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ""
+    image: frotas:servidor
+    container_name: frotas
+    env_file: .env
+    environment:
+      ARQUIVOS_DIR: /dados/arquivos
+    volumes:
+      # fotos de checklist, veículos, CNH, cupons e perfis (copie aqui a pasta "arquivos" da exportação)
+      - ${FROTAS_ARQUIVOS:-frotas-arquivos}:/dados/arquivos
+    ports:
+      # só no próprio servidor: o proxy HTTPS da empresa (Caddy/Nginx/IIS) publica no endereço do sistema
+      - "127.0.0.1:${FROTAS_PORTA:-3010}:3000"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # PostgreSQL próprio do sistema (opcional): suba com --profile banco.
+  # Se a empresa já tem um servidor PostgreSQL, não use este serviço.
+  banco:
+    profiles: ["banco"]
+    image: postgres:16-alpine
+    container_name: frotas-banco
+    environment:
+      POSTGRES_DB: frotas
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${BANCO_SENHA:?defina BANCO_SENHA no .env}
+    volumes:
+      - frotas-banco:/var/lib/postgresql/data
+    ports:
+      # só no próprio servidor (para importar e fazer backup com psql/pg_dump)
+      - "127.0.0.1:${BANCO_PORTA:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d frotas"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  frotas-arquivos:
+  frotas-banco:

@@ -87,7 +87,8 @@ $$;
 grant usage on schema public, auth, storage to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
 grant all on all tables in schema storage to authenticated, service_role;
-grant select on all tables in schema auth to service_role;
+-- o sistema (login, criar/excluir usuários) grava os logins com o papel service_role
+grant select, insert, update, delete on all tables in schema auth to service_role;
 
 -- Como no Supabase: objetos novos em "public" nascem acessíveis a esses papéis; quem restringe
 -- é a RLS e os REVOKEs das migrations.

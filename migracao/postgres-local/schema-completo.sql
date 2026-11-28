@@ -1,6 +1,6 @@
 -- Estrutura COMPLETA do banco (Postgres puro): base da plataforma + as 15 migrations já aplicadas.
 -- Gerado com pg_dump --schema-only a partir de 00-plataforma.sql + supabase/migrations. É para CONSULTA:
--- para instalar, use importar.sh (aplica os mesmos arquivos, em ordem, e carrega os dados).
+-- para instalar, use instalar-banco.sh (sem dados) ou importar.sh (com os dados exportados).
 --
 -- PostgreSQL database dump
 --
@@ -2648,7 +2648,7 @@ GRANT ALL ON FUNCTION public.somente_checklist_diario() TO service_role;
 -- Name: TABLE users; Type: ACL; Schema: auth; Owner: -
 --
 
-GRANT SELECT ON TABLE auth.users TO service_role;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE auth.users TO service_role;
 
 
 --

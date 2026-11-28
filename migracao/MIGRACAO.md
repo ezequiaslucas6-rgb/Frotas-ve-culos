@@ -54,6 +54,10 @@ Não usa: Realtime, Edge Functions, extensões especiais (só `gen_random_uuid()
 
 ---
 
+> **Atualização: o sistema já roda direto no PostgreSQL da empresa, sem Supabase.** O "Caminho B" abaixo está pronto
+> no código: siga **[`SERVIDOR-LOCAL.md`](SERVIDOR-LOCAL.md)** (Docker + PostgreSQL + importação + APK). As seções
+> abaixo ficam como referência.
+
 ## 2. Dois caminhos para o servidor da empresa
 
 ### Caminho A — Supabase instalado no próprio servidor (recomendado para migrar com segurança)
