@@ -69,7 +69,8 @@ chaves no `.env`. É o caminho com menor risco e dá para fazer em um dia.
 3. Dados do sistema: esvaziar as tabelas de `public` (as migrations inserem o catálogo padrão de fotos) e carregar
    `banco/02-dados-public.sql` com `set session_replication_role = replica;` antes (o `importar.sh` mostra exatamente
    esses comandos).
-4. Logins (mantém as senhas): `pg_restore -d "$BANCO_NOVO" --data-only -n auth -t users -t identities banco/06-banco-completo.dump`
+4. Logins (mantém as senhas): `pg_restore -d "$BANCO_NOVO" --data-only banco/06-logins-supabase.dump` e, em seguida,
+   apague os logins de outros sistemas que dividiam o projeto: `delete from auth.users where id not in (select id from public.profiles);`
 5. Arquivos: `SUPABASE_URL=<novo> SUPABASE_SERVICE_ROLE_KEY=<nova> node migracao/enviar-arquivos.mjs <exportação>/arquivos`
 6. No `.env` do app: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY` do
    Supabase novo; depois `docker compose up -d --build` (o endereço entra no build).
@@ -114,6 +115,9 @@ git pull                      # traz a pasta migracao/
 bash migracao/exportar.sh     # pede a connection string do banco (Supabase → Connect → Session pooler)
 ```
 
+Só entram as tabelas, logins e arquivos do Frotas: se o projeto Supabase também guarda outros sistemas (ex.: tabelas
+`escala_*`), eles ficam de fora.
+
 Resultado em `~/frotas-exportacao-AAAAMMDD-HHMM/`:
 
 | Pasta/arquivo | Conteúdo |
@@ -122,7 +126,7 @@ Resultado em `~/frotas-exportacao-AAAAMMDD-HHMM/`:
 | `banco/02-dados-public.sql` | Dados de todas as tabelas do sistema |
 | `banco/03-usuarios-login.csv` | Logins (e-mail, hash bcrypt da senha, datas) |
 | `banco/04-buckets.csv`, `banco/05-arquivos-storage.csv` | Buckets e índice de todos os arquivos |
-| `banco/06-banco-completo.dump` | Cópia completa (`public` + `auth` + `storage`) no formato do `pg_restore` (Caminho A e backup) |
+| `banco/06-logins-supabase.dump` | Logins no formato do Supabase (`auth.users` + `auth.identities`), para o Caminho A |
 | `banco/contagens.txt` | Linhas por tabela, para a conferência |
 | `arquivos/<bucket>/<caminho>` | Todas as fotos e documentos + `indice-arquivos.csv` |
 | `codigo/` | Código-fonte da versão em produção (`git archive`) e o commit |

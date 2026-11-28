@@ -57,36 +57,50 @@ ok "Conectado ao banco"
 pg psql "$SUPABASE_DB_URL" -Atc 'select version()' > "$SAIDA/banco/versao-postgres.txt" 2>/dev/null
 
 # ---------------------------------------------------------------- banco
-# 1) estrutura do schema public (tabelas, views, funções, triggers, RLS)
-pg pg_dump "$SUPABASE_DB_URL" --schema-only --schema=public --no-owner --no-privileges -f /out/01-estrutura-public.sql \
+# Só as tabelas do Frotas: o mesmo projeto Supabase pode guardar tabelas de OUTROS sistemas
+# (ex.: escala_*), que não entram na exportação.
+TABELAS_FROTAS=(abastecimentos checklist_fotos checklist_itens checklist_modelo checklist_rascunhos checklists filiais
+  liberacoes_diarias manutencoes motoristas profiles push_disparos push_dispositivos veiculo_bloqueios veiculos)
+SO_FROTAS=(); for t in "${TABELAS_FROTAS[@]}"; do SO_FROTAS+=(-t "public.$t"); done
+LISTA_SQL="$(printf "'%s'," "${TABELAS_FROTAS[@]}")"; LISTA_SQL="${LISTA_SQL%,}"
+OUTRAS=(); while read -r t; do [ -n "$t" ] && OUTRAS+=(-T "public.$t"); done < <(pg psql "$SUPABASE_DB_URL" -Atc \
+  "select tablename from pg_tables where schemaname = 'public' and tablename not in ($LISTA_SQL) order by 1" 2>/dev/null)
+[ "${#OUTRAS[@]}" -gt 0 ] && echo "  (ficam de fora $(( ${#OUTRAS[@]} / 2 )) tabela(s) de outros sistemas no mesmo projeto)"
+
+# 1) estrutura (tabelas, view, funções, triggers, RLS) do Frotas, para consulta/comparação
+pg pg_dump "$SUPABASE_DB_URL" --schema-only --schema=public --schema=private "${OUTRAS[@]}" --no-owner --no-privileges -f /out/01-estrutura-public.sql \
   && ok "Estrutura do banco (01-estrutura-public.sql)" || aviso "Falhou a estrutura do banco"
 
-# 2) dados do schema public (todas as tabelas do sistema)
-pg pg_dump "$SUPABASE_DB_URL" --data-only --schema=public --no-owner --no-privileges -f /out/02-dados-public.sql \
+# 2) dados das tabelas do Frotas
+pg pg_dump "$SUPABASE_DB_URL" --data-only "${SO_FROTAS[@]}" --no-owner --no-privileges -f /out/02-dados-public.sql \
   && ok "Dados do sistema (02-dados-public.sql)" || aviso "Falhou a exportação dos dados"
 
 # 3) usuários de login (senha em hash bcrypt: continua valendo em qualquer sistema com bcrypt)
 pg psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "\copy (
   select id, email, encrypted_password, email_confirmed_at, last_sign_in_at, banned_until,
          raw_app_meta_data, raw_user_meta_data, created_at, updated_at, deleted_at
-    from auth.users order by created_at
+    from auth.users where id in (select id from public.profiles) order by created_at
 ) to '/out/03-usuarios-login.csv' csv header" >/dev/null \
   && ok "Usuários de login (03-usuarios-login.csv)" || aviso "Falhou a exportação dos usuários de login"
 
 # 4) índice dos arquivos e buckets (metadados do Storage)
 pg psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "\copy (
-  select id, name, public, file_size_limit, allowed_mime_types, created_at, updated_at from storage.buckets order by id
+  select id, name, public, file_size_limit, allowed_mime_types, created_at, updated_at from storage.buckets
+   where id in ('checklists', 'veiculos', 'motoristas', 'abastecimentos', 'perfis') order by id
 ) to '/out/04-buckets.csv' csv header" >/dev/null \
   && pg psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "\copy (
-  select id, bucket_id, name, owner, owner_id, metadata, created_at, updated_at from storage.objects order by bucket_id, name
+  select id, bucket_id, name, owner, owner_id, metadata, created_at, updated_at from storage.objects
+   where bucket_id in ('checklists', 'veiculos', 'motoristas', 'abastecimentos', 'perfis') order by bucket_id, name
 ) to '/out/05-arquivos-storage.csv' csv header" >/dev/null \
   && ok "Índice dos arquivos (04-buckets.csv, 05-arquivos-storage.csv)" || aviso "Falhou o índice dos arquivos"
 
-# 5) cópia completa no formato do pg_dump (public + auth + storage): para restaurar num
-#    Supabase instalado no servidor da empresa (self-hosted) ou guardar como backup
-pg pg_dump "$SUPABASE_DB_URL" -Fc --schema=public --schema=auth --schema=storage --no-owner --no-privileges \
-  -f /out/06-banco-completo.dump \
-  && ok "Cópia completa (06-banco-completo.dump)" || aviso "Falhou a cópia completa (os arquivos 01–05 bastam para o Postgres puro)"
+# 5) logins no formato do Supabase (auth.users + auth.identities), para o Caminho A (Supabase
+#    instalado no servidor). Pode trazer logins de outros sistemas do mesmo projeto: o guia
+#    mostra como apagá-los depois de restaurar (os que não têm perfil no Frotas).
+rm -f "$SAIDA/banco/06-banco-completo.dump"
+pg pg_dump "$SUPABASE_DB_URL" -Fc --data-only -t auth.users -t auth.identities --no-owner --no-privileges \
+  -f /out/06-logins-supabase.dump \
+  && ok "Logins no formato do Supabase (06-logins-supabase.dump)" || aviso "Falhou o 06-logins-supabase.dump (só faz falta no Caminho A)"
 
 # 6) contagem de linhas por tabela, para conferir depois da importação
 pg psql "$SUPABASE_DB_URL" -At -F ';' -f - > "$SAIDA/banco/contagens.txt" 2>/dev/null < "$PASTA_SISTEMA/migracao/contagens.sql" \
@@ -134,7 +148,7 @@ banco/02-dados-public.sql       dados de todas as tabelas do sistema
 banco/03-usuarios-login.csv     usuários de login (senha em hash bcrypt)
 banco/04-buckets.csv            pastas de arquivos
 banco/05-arquivos-storage.csv   índice dos arquivos (bucket, caminho, tamanho...)
-banco/06-banco-completo.dump    cópia completa (pg_restore), para Supabase self-hosted ou backup
+banco/06-logins-supabase.dump   logins no formato do Supabase (pg_restore), para Supabase no servidor
 banco/contagens.txt             linhas por tabela (para conferir a importação)
 arquivos/<bucket>/<caminho>     as fotos e documentos (mesmo caminho gravado no banco)
 codigo/                         código-fonte da versão em produção
