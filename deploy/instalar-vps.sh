@@ -3,7 +3,7 @@
 # Rodar (Gestão de Frotas) — instalação / atualização na VPS (Debian / Ubuntu)
 #
 # Na VPS, logado com seu usuário (precisa de sudo):
-#   curl -fsSL https://raw.githubusercontent.com/ezequiaslucas6-rgb/Frotas-ve-culos/claude/amazing-ptolemy-j5zi8z/deploy/instalar-vps.sh -o instalar-vps.sh
+#   curl -fsSL https://raw.githubusercontent.com/ezequiaslucas6-rgb/Frotas-ve-culos/claude/wizardly-shannon-bilya7/deploy/instalar-vps.sh -o instalar-vps.sh
 #   bash instalar-vps.sh
 #
 # 1ª execução: instala o que faltar, baixa o código e cria /opt/frotas/.env para você preencher as chaves.
@@ -16,8 +16,11 @@ set -Eeuo pipefail
 
 DOMINIO="${DOMINIO:-frotas.209.50.240.59.sslip.io}"
 REPO="${REPO:-https://github.com/ezequiaslucas6-rgb/Frotas-ve-culos.git}"
-BRANCH="${BRANCH:-claude/amazing-ptolemy-j5zi8z}"
 DIR="${DIR:-/opt/frotas}"
+# branch: a informada, senão a que já está instalada em $DIR (nunca troca sozinho), senão a atual do projeto
+BRANCH_INSTALADO="$(git -c safe.directory="$DIR" -C "$DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+[[ $BRANCH_INSTALADO == HEAD || $BRANCH_INSTALADO == claude/amazing-ptolemy-j5zi8z ]] && BRANCH_INSTALADO="" # antigo, desatualizado
+BRANCH="${BRANCH:-${BRANCH_INSTALADO:-claude/wizardly-shannon-bilya7}}"
 PORTA="${PORTA:-3010}"
 EMAIL_CERTBOT="${EMAIL_CERTBOT:-}"
 

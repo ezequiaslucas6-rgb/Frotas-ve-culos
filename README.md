@@ -57,7 +57,7 @@ roda na **sua VPS** em Docker, atrás do Nginx, num subdomínio com HTTPS.
 Na VPS (Debian/Ubuntu), logado com um usuário que tenha `sudo`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ezequiaslucas6-rgb/Frotas-ve-culos/claude/amazing-ptolemy-j5zi8z/deploy/instalar-vps.sh -o instalar-vps.sh
+curl -fsSL https://raw.githubusercontent.com/ezequiaslucas6-rgb/Frotas-ve-culos/claude/wizardly-shannon-bilya7/deploy/instalar-vps.sh -o instalar-vps.sh
 bash instalar-vps.sh                 # 1ª vez: instala o que faltar e cria /opt/frotas/.env
 nano /opt/frotas/.env                # cole as 3 chaves do Supabase
 bash /opt/frotas/deploy/instalar-vps.sh   # 2ª vez: sobe o app, Nginx/Apache, HTTPS e cron

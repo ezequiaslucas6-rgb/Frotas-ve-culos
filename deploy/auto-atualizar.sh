@@ -60,7 +60,7 @@ fi
 
 rm -f "$PENDENTE"
 registrar "Atualizando ${LOCAL:0:7} -> ${REMOTO:0:7}"
-if FROTAS_TRAVA=1 bash "$DIR/deploy/instalar-vps.sh" >>"$LOG" 2>&1; then
+if FROTAS_TRAVA=1 BRANCH="$BRANCH" bash "$DIR/deploy/instalar-vps.sh" >>"$LOG" 2>&1; then
   registrar "Atualizado para ${REMOTO:0:7}"
 else
   registrar "A atualização falhou (o app anterior continua no ar). Detalhes acima; para tentar à mão: bash $DIR/deploy/atualizar.sh"
