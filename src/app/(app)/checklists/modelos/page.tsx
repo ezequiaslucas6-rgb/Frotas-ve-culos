@@ -18,7 +18,7 @@ export default async function ModelosChecklistPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Modelos de checklist"
-        description="Marque as fotos que cada tipo exige. Vale para os próximos checklists; os já enviados não mudam."
+        description="Marque as fotos que o checklist diário exige. Vale para os próximos checklists; os já enviados não mudam."
         actions={
           <Link href="/checklists" className={buttonVariants({ variant: 'outline' })}>
             <ArrowLeft /> Checklists

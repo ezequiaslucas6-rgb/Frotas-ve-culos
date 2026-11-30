@@ -105,7 +105,7 @@ export default async function VeiculoPage({ params }: { params: Promise<{ id: st
         consertoPendenteId={consertoPendente}
       />
 
-      {v.bloqueio === 'semanal' || v.bloqueio === 'diario' || v.semanal === 'fazer' || v.diaria === 'decidir' ? (
+      {v.bloqueio === 'diario' || v.diaria === 'decidir' ? (
         <section
           role={v.naoLiberado ? 'alert' : 'status'}
           className={cn(
@@ -117,28 +117,18 @@ export default async function VeiculoPage({ params }: { params: Promise<{ id: st
             {v.naoLiberado ? <Ban className="mt-0.5 size-5 shrink-0 text-destructive-text" /> : <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning-text" />}
             <div>
               <p className={cn('font-semibold', v.naoLiberado ? 'text-destructive-text' : 'text-warning-text')}>
-                {v.bloqueio === 'semanal'
-                  ? 'Não liberado: checklist semanal do fim de semana não feito'
-                  : v.bloqueio === 'diario'
-                    ? 'Não liberado hoje: sem checklist diário'
-                    : v.diaria === 'decidir'
-                      ? 'Sem checklist diário depois das 08:30'
-                      : 'Checklist semanal: fazer até domingo'}
+                {v.bloqueio === 'diario' ? 'Não liberado hoje: sem checklist diário' : 'Sem checklist diário depois das 08:30'}
               </p>
               <p className="text-sm text-muted-foreground">
-                {v.bloqueio === 'semanal'
-                  ? 'Libera assim que o checklist semanal for feito.'
-                  : v.bloqueio === 'diario'
-                    ? `Libera com o checklist diário ou com a sua decisão.${v.liberacao_diaria_obs ? ` Observação: ${v.liberacao_diaria_obs}` : ''}`
-                    : v.diaria === 'decidir'
-                      ? 'Decida se o veículo está liberado para uso hoje.'
-                      : 'Obrigatório no sábado ou domingo; sem ele, o veículo fica não liberado na segunda.'}
+                {v.bloqueio === 'diario'
+                  ? `Libera com o checklist diário ou com a sua decisão.${v.liberacao_diaria_obs ? ` Observação: ${v.liberacao_diaria_obs}` : ''}`
+                  : 'Decida se o veículo está liberado para uso hoje.'}
               </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
-              href={`/checklists/novo?veiculo=${v.id}&tipo=${v.bloqueio === 'semanal' || v.semanal === 'fazer' ? 'semanal' : 'diario'}`}
+              href={`/checklists/novo?veiculo=${v.id}&tipo=diario`}
               className={buttonVariants({ size: 'sm' })}
             >
               <ClipboardCheck /> Fazer checklist

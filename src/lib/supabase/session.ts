@@ -1,5 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { cookieSeguro, modoLocal } from '@/lib/local/modo';
+import { COOKIE_SESSAO, RENOVAR_APOS_S, criarToken, lerToken, opcoesCookie } from '@/lib/local/sessao';
 import type { Database } from '@/types/database';
 import { getSupabasePublicEnv } from './env';
 
@@ -32,6 +34,8 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   // nunca confie nestes cabeçalhos vindos de fora
   request.headers.delete(HEADER_UID);
   request.headers.delete(HEADER_EMAIL);
+
+  if (modoLocal()) return sessaoLocal(request);
 
   let response = NextResponse.next({ request });
   let headersSupabase: Record<string, string> = {};
@@ -79,5 +83,40 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   const final = NextResponse.next({ request });
   response.cookies.getAll().forEach((cookie) => final.cookies.set(cookie));
   Object.entries(headersSupabase).forEach(([k, v]) => final.headers.set(k, v));
+  return final;
+}
+
+/**
+ * MODO LOCAL (PostgreSQL da empresa): o mesmo portão de login, com o cookie de sessão próprio
+ * (assinado com AUTH_SECRET). Renova o cookie uma vez por dia de uso: quem usa o app não sai.
+ */
+async function sessaoLocal(request: NextRequest): Promise<NextResponse> {
+  const { pathname, search } = request.nextUrl;
+  const claims = await lerToken(request.cookies.get(COOKIE_SESSAO)?.value);
+  const https = cookieSeguro(request.headers.get('x-forwarded-proto') ?? request.nextUrl.protocol.replace(':', ''));
+
+  const redirectTo = (path: string, params?: Record<string, string>) => {
+    const target = request.nextUrl.clone();
+    target.pathname = path;
+    target.search = '';
+    Object.entries(params ?? {}).forEach(([k, v]) => target.searchParams.set(k, v));
+    return NextResponse.redirect(target);
+  };
+
+  if (!claims) {
+    if (matches(pathname, PUBLIC_PATHS)) return NextResponse.next({ request });
+    const r = redirectTo('/login', pathname === '/' ? undefined : { next: `${pathname}${search}` });
+    if (request.cookies.has(COOKIE_SESSAO)) r.cookies.delete(COOKIE_SESSAO); // inválido ou vencido
+    return r;
+  }
+  if (matches(pathname, PUBLIC_PATHS)) return redirectTo('/');
+
+  request.headers.set(HEADER_UID, claims.sub);
+  request.headers.set(HEADER_EMAIL, encodeURIComponent(claims.email ?? ''));
+  const final = NextResponse.next({ request });
+  const agora = Math.floor(Date.now() / 1000);
+  if (agora - claims.iat > RENOVAR_APOS_S) {
+    final.cookies.set(COOKIE_SESSAO, await criarToken({ id: claims.sub, email: claims.email }, agora), opcoesCookie(https));
+  }
   return final;
 }

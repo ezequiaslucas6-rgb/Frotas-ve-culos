@@ -600,13 +600,22 @@ export function ChecklistWizard({ userId, veiculos, motoristas, modelos, veiculo
                 Identificação
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {souMotorista ? 'Escolha o tipo de checklist e confira o veículo.' : 'Escolha o tipo de checklist, o veículo e o motorista.'}
+                {TIPOS_CHECKLIST.length > 1
+                  ? souMotorista
+                    ? 'Escolha o tipo de checklist e confira o veículo.'
+                    : 'Escolha o tipo de checklist, o veículo e o motorista.'
+                  : souMotorista
+                    ? 'Confira o veículo.'
+                    : 'Escolha o veículo e o motorista.'}
               </p>
             </header>
 
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 text-sm font-medium">Tipo de checklist</legend>
-              <div role="radiogroup" aria-label="Tipo de checklist" className="grid grid-cols-3 gap-2">
+              <legend className="mb-1 text-sm font-medium">
+                {TIPOS_CHECKLIST.length > 1 ? 'Tipo de checklist' : `Checklist diário · ${totalFotosObrigatorias(modelos[tipo] ?? [])} fotos`}
+              </legend>
+              {/* só o diário em uso: a escolha do tipo aparece apenas se voltar a haver mais de um */}
+              <div role="radiogroup" aria-label="Tipo de checklist" className={cn('grid grid-cols-3 gap-2', TIPOS_CHECKLIST.length < 2 && 'hidden')}>
                 {TIPOS_CHECKLIST.map((t) => (
                   <button
                     key={t.value}

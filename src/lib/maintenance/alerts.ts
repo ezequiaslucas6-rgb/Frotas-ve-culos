@@ -9,8 +9,8 @@
  *
  * Saúde do veículo (badge do painel):
  *   manutencao (vermelho) -> NÃO LIBERADO (avaria crítica no checklist, até o conserto ou a
- *                            liberação pelo responsável; checklist semanal do fim de semana não
- *                            feito; ou sem checklist diário e não liberado pelo supervisor),
+ *                            liberação pelo responsável; ou sem checklist diário e não liberado
+ *                            pelo supervisor),
  *                            último checklist crítico ainda não tratado, ou revisão vencida
  *   atencao    (amarelo)  -> conserto pendente (liberado pelo responsável), último checklist
  *                            com atenção ainda não tratado, ou revisão próxima
@@ -18,7 +18,7 @@
  * "Tratado" = manutenção CORRETIVA concluída na data do checklist ou depois (ou, para a
  * avaria, a liberação do veículo depois do checklist).
  */
-import { situacaoDaView, situacaoDiaria, situacaoSemanal, type SituacaoDiaria, type SituacaoSemanal } from '@/lib/checklist/cobranca';
+import { feitoNoDia, situacaoDiaria, type SituacaoDiaria } from '@/lib/checklist/cobranca';
 import { addDays, diffDays, toISODate } from '@/lib/dates';
 import type { Enums } from '@/types/database';
 
@@ -96,20 +96,18 @@ export interface EntradaSaude {
   ultimaLiberacaoEm?: string | null;
   /** manutenções em aberto (conserto pendente) */
   manutencoesAbertas?: number;
-  /** checklist semanal do ciclo (sábado/domingo) */
-  semanal?: SituacaoSemanal;
   /** checklist diário de hoje e a decisão do supervisor */
   diaria?: SituacaoDiaria;
 }
 
 /** Por que o veículo não está liberado. */
-export type MotivoBloqueio = 'avaria' | 'semanal' | 'diario';
+export type MotivoBloqueio = 'avaria' | 'diario';
 
 export interface SaudeAvaliada {
   saude: SaudeVeiculo;
   /** Motivos legíveis para exibir ao usuário. */
   motivos: string[];
-  /** veículo não liberado (não deve rodar): avaria, semanal atrasado ou decisão do supervisor */
+  /** veículo não liberado (não deve rodar): avaria ou decisão do supervisor */
   naoLiberado: boolean;
   /** o motivo do "não liberado" (null = liberado) */
   bloqueio: MotivoBloqueio | null;
@@ -117,7 +115,6 @@ export interface SaudeAvaliada {
 
 export const TEXTO_BLOQUEIO: Record<MotivoBloqueio, string> = {
   avaria: 'Não liberado: avaria crítica no checklist',
-  semanal: 'Não liberado: checklist semanal do fim de semana não feito',
   diario: 'Não liberado hoje: sem checklist diário (decisão do supervisor)',
 };
 
@@ -130,21 +127,11 @@ export function avaliarSaudeVeiculo(entrada: EntradaSaude): SaudeAvaliada {
 
   const { ultimoChecklistStatus: status, ultimoChecklistEm, ultimaCorretivaEm } = entrada;
   const avaria = Boolean(entrada.bloqueado);
-  const bloqueio: MotivoBloqueio | null = avaria
-    ? 'avaria'
-    : entrada.semanal === 'atrasado'
-      ? 'semanal'
-      : entrada.diaria === 'nao_liberado'
-        ? 'diario'
-        : null;
+  const bloqueio: MotivoBloqueio | null = avaria ? 'avaria' : entrada.diaria === 'nao_liberado' ? 'diario' : null;
   const naoLiberado = bloqueio != null;
   if (bloqueio) {
     piorar('manutencao');
     motivos.push(TEXTO_BLOQUEIO[bloqueio]);
-  }
-  if (!avaria && entrada.semanal === 'fazer') {
-    piorar('atencao');
-    motivos.push('Checklist semanal: fazer até domingo');
   }
   if (avaria) {
     // a avaria já explica o estado do último checklist
@@ -192,21 +179,19 @@ export function avaliarVeiculoPainel(
     bloqueio_id?: string | null;
     ultima_liberacao_em?: string | null;
     manutencoes_abertas?: number | null;
-    created_at?: string | null;
-    ultimo_semanal_em?: string | null;
-    ultimo_mensal_em?: string | null;
     liberacao_diaria?: boolean | null;
+    /** folgas do motorista responsável: a sexta que abre cada fim de semana de folga (sex, sáb e dom) */
+    motorista_folgas?: readonly string[] | null;
   },
   hoje: string = toISODate(),
   agora: Date | string | number = new Date(),
-): { alerta: AlertaRevisao; semanal: SituacaoSemanal; diaria: SituacaoDiaria } & SaudeAvaliada {
+): { alerta: AlertaRevisao; diaria: SituacaoDiaria } & SaudeAvaliada {
   const alerta = calcularAlertaRevisao(
     { kmAtual: v.km_atual, proximaRevisaoKm: v.proxima_revisao_km, proximaRevisaoData: v.proxima_revisao_data },
     hoje,
   );
-  const feitos = situacaoDaView(v, hoje);
-  const semanal = situacaoSemanal(feitos.semanal, hoje, v.created_at);
-  const diaria = situacaoDiaria(feitos.diario, v.liberacao_diaria, agora);
+  // qualquer checklist de hoje vale como o do dia
+  const diaria = situacaoDiaria(feitoNoDia(v.ultimo_checklist_em, hoje), v.liberacao_diaria, agora, v.motorista_folgas);
   const saude = avaliarSaudeVeiculo({
     ultimoChecklistStatus: v.ultimo_checklist_status,
     ultimoChecklistEm: v.ultimo_checklist_em,
@@ -215,8 +200,7 @@ export function avaliarVeiculoPainel(
     bloqueado: Boolean(v.bloqueio_id),
     ultimaLiberacaoEm: v.ultima_liberacao_em ?? null,
     manutencoesAbertas: v.manutencoes_abertas ?? 0,
-    semanal,
     diaria,
   });
-  return { alerta, semanal, diaria, ...saude };
+  return { alerta, diaria, ...saude };
 }

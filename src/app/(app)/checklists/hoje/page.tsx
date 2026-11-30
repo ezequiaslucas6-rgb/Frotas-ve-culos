@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Ban, CalendarCheck, CircleCheck, Clock, ClipboardCheck, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { Ban, CalendarCheck, CalendarOff, CircleCheck, Clock, ClipboardCheck, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { DecisaoDiaria } from '@/components/painel/decisao-diaria';
 import { FilialFilter } from '@/components/filial-filter';
 import { Badge } from '@/components/ui/badge';
@@ -9,9 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState, PageHeader } from '@/components/ui/page-header';
 import { ChecklistStatusBadge } from '@/components/ui/status-badges';
 import { requireSession } from '@/lib/auth';
-import { PRAZO_DIARIO, diasDoSemanal, ehFimDeSemana, type SituacaoDiaria } from '@/lib/checklist/cobranca';
+import { PRAZO_DIARIO, descreverFolga, folgaVigente, type SituacaoDiaria } from '@/lib/checklist/cobranca';
 import { horaLocal, toISODate } from '@/lib/dates';
-import { formatDateISO, formatDateTime, formatFilial } from '@/lib/format';
+import { formatDateTime, formatFilial } from '@/lib/format';
 import { avaliarVeiculoPainel } from '@/lib/maintenance/alerts';
 import { resolveFilialFilter, type SearchParams } from '@/lib/pagination';
 import { cn } from '@/lib/utils';
@@ -25,12 +25,11 @@ const diaPorExtenso = (dia: string) => {
 };
 
 /** Ordem na lista do diário: o que pede ação primeiro. */
-const ORDEM: Record<SituacaoDiaria, number> = { decidir: 0, nao_liberado: 1, aguardando: 2, liberado: 3, feito: 4 };
+const ORDEM: Record<SituacaoDiaria, number> = { decidir: 0, nao_liberado: 1, aguardando: 2, liberado: 3, feito: 4, folga: 5 };
 
 /**
  * Rotina do supervisor: às 08:30 (horário de Pimenta Bueno) vê quais veículos fizeram o
  * checklist diário e decide, para os que não fizeram, se estão liberados para uso hoje.
- * Também mostra o semanal (obrigatório no sábado ou domingo).
  */
 export default async function ChecklistDeHojePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
@@ -57,13 +56,9 @@ export default async function ChecklistDeHojePage({ searchParams }: { searchPara
   const conta = (s: SituacaoDiaria) => operando.filter((v) => v.diaria === s).length;
   const feitos = conta('feito');
   const aDecidir = conta('decidir');
-
-  const fimDeSemana = ehFimDeSemana(hoje);
-  const { sabado, domingo } = diasDoSemanal(hoje);
-  const semanalPendentes = operando.filter((v) => v.semanal === 'fazer' || v.semanal === 'atrasado');
-  const semanalFeitos = operando.filter((v) => v.semanal === 'feito').length;
-  // antes do 1º fim de semana da regra (ou veículo novo) ninguém está em falta
-  const semanalEmDia = operando.length - semanalPendentes.length;
+  // motorista de folga hoje: nada a cobrar nem a decidir (fica fora da conta do diário)
+  const deFolga = conta('folga');
+  const emServico = operando.length - deFolga;
 
   return (
     <div className="flex flex-col gap-6">
@@ -94,7 +89,8 @@ export default async function ChecklistDeHojePage({ searchParams }: { searchPara
         <CardHeader className="flex-row flex-wrap items-baseline justify-between gap-2">
           <CardTitle>Diário</CardTitle>
           <span className="text-sm text-muted-foreground">
-            <strong className="text-foreground">{feitos}</strong> de {operando.length} feitos
+            <strong className="text-foreground">{feitos}</strong> de {emServico} feitos
+            {deFolga > 0 ? ` · ${deFolga} de folga hoje` : ''}
           </span>
         </CardHeader>
         <CardContent>
@@ -112,7 +108,14 @@ export default async function ChecklistDeHojePage({ searchParams }: { searchPara
                       <SituacaoBadge situacao={v.diaria} />
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {[v.modelo, v.motorista_nome ?? 'sem motorista', isAdmin && !filialId ? formatFilial(v) : null].filter(Boolean).join(' · ')}
+                      {[
+                        v.modelo,
+                        v.motorista_nome ?? 'sem motorista',
+                        v.diaria === 'folga' && folgaVigente(v.motorista_folgas, hoje) ? `folga: ${descreverFolga(folgaVigente(v.motorista_folgas, hoje)!)}` : null,
+                        isAdmin && !filialId ? formatFilial(v) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                     {v.diaria === 'feito' && v.ultimo_checklist_id ? (
                       <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
@@ -134,7 +137,7 @@ export default async function ChecklistDeHojePage({ searchParams }: { searchPara
                       <Link href={`/checklists/novo?veiculo=${v.id}&tipo=diario`} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
                         <ClipboardCheck /> Fazer
                       </Link>
-                      <DecisaoDiaria veiculoId={v.id} decisao={v.liberacao_diaria} />
+                      {v.diaria !== 'folga' ? <DecisaoDiaria veiculoId={v.id} decisao={v.liberacao_diaria} /> : null}
                     </div>
                   ) : null}
                 </li>
@@ -147,43 +150,6 @@ export default async function ChecklistDeHojePage({ searchParams }: { searchPara
         </CardContent>
       </Card>
 
-      <Card className="px-0">
-        <CardHeader className="flex-row flex-wrap items-baseline justify-between gap-2">
-          <CardTitle>Semanal (obrigatório)</CardTitle>
-          <span className="text-sm text-muted-foreground">
-            {fimDeSemana ? `Hoje é dia: sábado ${formatDateISO(sabado).slice(0, 5)} e domingo ${formatDateISO(domingo).slice(0, 5)}` : `Próximo: sábado ${formatDateISO(sabado).slice(0, 5)} e domingo ${formatDateISO(domingo).slice(0, 5)}`}
-          </span>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">
-            Feito no sábado ou no domingo. Sem ele, o veículo fica <strong className="text-destructive-text">não liberado</strong> de segunda
-            em diante, até fazer. {semanalEmDia} de {operando.length} em dia ({semanalFeitos} já fizeram neste ciclo).
-          </p>
-          {semanalPendentes.length === 0 ? (
-            <p className="flex items-center gap-1.5 text-sm font-medium text-success-text">
-              <CircleCheck className="size-4" /> Todos em dia
-            </p>
-          ) : (
-            <ul className="flex flex-wrap gap-2" aria-label="Semanal pendente">
-              {semanalPendentes.map((v) => (
-                <li key={v.id}>
-                  <Link
-                    href={`/checklists/novo?veiculo=${v.id}&tipo=semanal`}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors hover:border-primary hover:text-primary',
-                      v.semanal === 'atrasado' ? 'border-destructive/50 bg-destructive/10 text-destructive-text' : 'border-border bg-card',
-                    )}
-                  >
-                    {v.semanal === 'atrasado' ? <Ban className="size-3.5" /> : <ClipboardCheck className="size-3.5" />}
-                    {formatPlaca(v.placa)}
-                    {v.semanal === 'atrasado' ? ' · atrasado' : ''}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }
@@ -194,6 +160,12 @@ function SituacaoBadge({ situacao }: { situacao: SituacaoDiaria }) {
       return (
         <Badge variant="success">
           <CircleCheck /> Feito
+        </Badge>
+      );
+    case 'folga':
+      return (
+        <Badge variant="secondary">
+          <CalendarOff /> Folga hoje
         </Badge>
       );
     case 'aguardando':

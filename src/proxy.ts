@@ -13,6 +13,6 @@ export const config = {
   matcher: [
     // ignora estáticos, imagens, ícones/manifest, o service worker e a página offline (públicos)
     // o cron (que autentica por Bearer próprio) e a versão publicada (o app confere se há atualização)
-    '/((?!_next/static|_next/image|favicon.ico|icons/|manifest.webmanifest|sw\\.js|offline\\.html|api/cron/|api/versao|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|icons/|manifest.webmanifest|sw\\.js|offline\\.html|api/cron/|api/versao|api/arquivos/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
   ],
 };

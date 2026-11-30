@@ -1,5 +1,7 @@
 import 'server-only';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { clienteAdminLocal } from '@/lib/local/cliente';
+import { modoLocal } from '@/lib/local/modo';
 import type { Database } from '@/types/database';
 
 /**
@@ -8,6 +10,7 @@ import type { Database } from '@/types/database';
  * a permissão do chamador (requireAdmin) antes de usá-lo.
  */
 export function createAdminClient() {
+  if (modoLocal()) return clienteAdminLocal();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) {

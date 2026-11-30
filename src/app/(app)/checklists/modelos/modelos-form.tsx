@@ -9,7 +9,7 @@ import { TIPOS_CHECKLIST, type ItemChecklist } from '@/lib/checklist/etapas';
 
 const chave = (tipo: string, codigo: string) => `${tipo}:${codigo}`;
 
-/** Matriz item × tipo (Diário / Semanal / Mensal), agrupada como no assistente. */
+/** Matriz item × tipo (hoje só o Diário), agrupada como no assistente. */
 export function ModelosForm({
   grupos,
   inicial,
@@ -46,7 +46,7 @@ export function ModelosForm({
 
   return (
     <form action={action} className="flex flex-col gap-4">
-      <ul className="grid grid-cols-3 gap-2" aria-label="Fotos por tipo">
+      <ul className="grid grid-cols-1 gap-2 sm:max-w-xs" aria-label="Fotos por tipo">
         {TIPOS_CHECKLIST.map((t) => (
           <li key={t.value} className="rounded-xl border bg-card px-2 py-2.5 text-center">
             <p className="text-sm font-semibold">{t.label}</p>
